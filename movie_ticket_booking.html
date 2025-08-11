@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Movie Ticket Booking</title>
+  <style>
+    :root{--bg:#0f1724;--card:#111827;--accent:#ff6b6b;--muted:#94a3b8;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,#071129 0%, #071b2b 60%);color:#e6eef8;min-height:100vh}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;background:linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));backdrop-filter: blur(6px)}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#ffb86b);display:flex;align-items:center;justify-content:center;font-weight:700;color:#072034}
+    nav{display:flex;gap:12px}
+    nav a{color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:8px}
+    nav a.active, nav a:hover{background:var(--glass);color:#fff}
+    main{padding:28px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+
+    /* Movie card */
+    .movie{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:12px;display:flex;gap:12px;align-items:center}
+    .poster{width:84px;height:120px;border-radius:6px;background:#0b1220;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+    .minfo h4{margin:0 0 6px 0}
+    .mmeta{color:var(--muted);font-size:13px}
+    .btn{background:var(--accent);padding:8px 12px;border-radius:8px;color:#072034;border:none;cursor:pointer}
+
+    /* Seat map */
+    .seat-map{display:flex;gap:18px;align-items:flex-start}
+    .screen{background:linear-gradient(90deg,#ffffff10,#ffffff06);height:36px;border-radius:6px;padding:6px 12px;color:#cfe9ff;text-align:center}
+    .seats{display:grid;grid-template-columns:repeat(10,34px);gap:8px;padding:16px;background:linear-gradient(180deg,#081422,#061320);border-radius:10px}
+    .seat{width:34px;height:34px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .seat.available{background:#0b2d1f;color:#baf7d0}
+    .seat.selected{background:#ffd6d6;color:#072034;border:1px solid rgba(0,0,0,0.15)}
+    .seat.booked{background:#3b3b45;color:#9aa3b2;cursor:not-allowed}
+    .legend{display:flex;gap:12px;align-items:center;margin-top:12px;color:var(--muted)}
+    .legend span{display:flex;gap:6px;align-items:center}
+    .swatch{width:18px;height:18px;border-radius:4px}
+
+    /* Payment */
+    form{max-width:520px;background:linear-gradient(180deg,#071827,#08182a);padding:18px;border-radius:10px}
+    label{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
+    input,select,textarea{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#eaf6ff}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+
+    /* Ticket */
+    .ticket{background:linear-gradient(90deg,#042b4a,#04203a);padding:18px;border-radius:12px;max-width:720px;margin:auto}
+    .ticket h3{margin:0}
+
+    footer{padding:18px 28px;color:var(--muted);text-align:center}
+
+    @media (max-width:720px){.seats{grid-template-columns:repeat(8,34px)}nav{display:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">MT</div>
+      <div>
+        <div style="font-weight:700">MovieTime</div>
+        <div style="font-size:12px;color:var(--muted)">Book your seat in seconds</div>
+      </div>
+    </div>
+    <nav>
+      <a href="#/" data-route="home" class="active">Home</a>
+      <a href="#/seats" data-route="seats">Seat Selection</a>
+      <a href="#/status" data-route="status">Seats Status</a>
+      <a href="#/payment" data-route="payment">Payment</a>
+      <a href="#/ticket" data-route="ticket">Ticket</a>
+    </nav>
+  </header>
+
+  <main id="app">
+    <!-- Home -->
+    <section data-page="home">
+      <h2>Now Showing</h2>
+      <div class="grid" id="nowShowing"></div>
+
+      <h2 style="margin-top:22px">Coming Soon</h2>
+      <div class="grid" id="comingSoon"></div>
+    </section>
+
+    <!-- Seat selection -->
+    <section data-page="seats" style="display:none">
+      <h2>Select Seats</h2>
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        <div style="flex:1;min-width:320px">
+          <div class="seat-map">
+            <div style="flex:1">
+              <div class="screen">SCREEN</div>
+              <div class="seats" id="seatGrid" aria-label="Seat selection"></div>
+              <div class="legend">
+                <span><div class="swatch" style="background:#0b2d1f"></div>Available</span>
+                <span><div class="swatch" style="background:#ffd6d6"></div>Selected</span>
+                <span><div class="swatch" style="background:#3b3b45"></div>Booked</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside style="width:320px">
+          <div style="background:var(--card);padding:14px;border-radius:10px">
+            <h3 id="movieTitle">Choose a movie</h3>
+            <div class="mmeta" id="showtime">Showtime: -</div>
+            <div style="height:12px"></div>
+            <div>Price per seat: <strong id="seatPrice">$8</strong></div>
+            <div style="height:12px"></div>
+            <div>Selected seats: <span id="selectedCount">0</span></div>
+            <div>Subtotal: <strong id="subtotal">$0</strong></div>
+            <div style="height:12px"></div>
+            <button class="btn" id="toPayment">Proceed to Payment</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Seats Status -->
+    <section data-page="status" style="display:none">
+      <h2>Booked & Open Seats Overview</h2>
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        <div style="flex:1;min-width:300px">
+          <div class="ticket" id="statusPanel">
+            <h3>Current Auditorium</h3>
+            <p class="mmeta" id="statusMovie">Select movie on Home</p>
+            <div style="display:flex;gap:12px;margin-top:10px">
+              <div style="flex:1;background:var(--card);padding:12px;border-radius:8px">
+                <div class="mmeta">Total Seats</div>
+                <div style="font-size:20px;font-weight:700" id="totalSeats">0</div>
+              </div>
+              <div style="flex:1;background:var(--card);padding:12px;border-radius:8px">
+                <div class="mmeta">Booked</div>
+                <div style="font-size:20px;font-weight:700" id="bookedSeats">0</div>
+              </div>
+              <div style="flex:1;background:var(--card);padding:12px;border-radius:8px">
+                <div class="mmeta">Open</div>
+                <div style="font-size:20px;font-weight:700" id="openSeats">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="width:360px">
+          <div style="background:var(--card);padding:12px;border-radius:8px">
+            <h4>Recent Bookings</h4>
+            <ul id="recentBookings" style="margin:0;padding:0;list-style:none"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Payment -->
+    <section data-page="payment" style="display:none">
+      <h2>Payment</h2>
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        <div style="flex:1;min-width:320px">
+          <form id="paymentForm">
+            <label>Full name<input type="text" id="fullName" required placeholder="Jane Doe"></label>
+            <label>Billing address<textarea id="billing" rows="2" placeholder="Street, City, ZIP" required></textarea></label>
+            <label>Payment method
+              <select id="payMethod">
+                <option value="card">Credit / Debit Card</option>
+                <option value="paypal">PayPal</option>
+              </select>
+            </label>
+            <div class="row">
+              <div class="col"><label>Card number<input id="cardNumber" placeholder="1234 5678 9012 3456" required></label></div>
+              <div class="col"><label>Expiry<input id="cardExp" placeholder="MM/YY" required></label></div>
+            </div>
+            <label>CVC<input id="cardCvc" placeholder="123" required></label>
+
+            <div style="height:12px"></div>
+            <div>Amount to pay: <strong id="payAmount">$0</strong></div>
+            <div style="height:12px"></div>
+            <button class="btn" type="submit">Checkout</button>
+          </form>
+        </div>
+        <div style="width:360px">
+          <div style="background:var(--card);padding:12px;border-radius:8px">
+            <h4>Order Summary</h4>
+            <div id="orderSummary">No seats selected.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ticket -->
+    <section data-page="ticket" style="display:none">
+      <h2>Your Digital Ticket</h2>
+      <div class="ticket" id="ticketCard" style="display:none">
+        <h3 id="tMovie">Movie</h3>
+        <div class="mmeta" id="tShowtime">Showtime</div>
+        <div style="height:10px"></div>
+        <div>Seats: <strong id="tSeats"></strong></div>
+        <div>Purchased by: <strong id="tName"></strong></div>
+        <div style="height:10px"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+          <div>
+            <div class="mmeta">Ticket ID</div>
+            <div id="tId" style="font-weight:700"></div>
+          </div>
+          <div style="text-align:right">
+            <div class="mmeta">Total Paid</div>
+            <div id="tAmount" style="font-weight:700"></div>
+          </div>
+        
+        <div style="margin-top:20px; background:var(--card); padding:14px; border-radius:8px">
+          <label style="display:block; margin-bottom:6px; font-size:14px; color:var(--muted)">Send ticket to your email</label>
+          <input type="email" id="sendEmail" placeholder="you@example.com" style="width:100%; padding:8px; border-radius:6px; margin-bottom:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:#fff">
+          <button class="btn" id="sendEmailBtn" style="width:100%">Send Ticket</button>
+          <div id="sendEmailMsg" style="margin-top:8px; font-size:13px; color:lightgreen; display:none"></div>
+        </div>
+      </div>
+      <div id="noTicket" class="mmeta">No ticket found. Complete a booking first.</div>
+    </section>
+
+  </main>
+
+  
+
+  <script>
+    /*********************
+      Simple client-side app
+    **********************/
+    const pages = Array.from(document.querySelectorAll('[data-page]'));
+    const navLinks = document.querySelectorAll('nav a');
+    const state = {
+      movies: [],
+      currentMovieId: null,
+      selectedSeats: [],
+      bookings: JSON.parse(localStorage.getItem('bookings')||'[]'),
+      lastTicket: JSON.parse(localStorage.getItem('lastTicket')||'null')
+    };
+
+    // sample movie data
+    function seedMovies(){
+      const sample = [
+        {id:'m1',title:'The Starlight Heist',rating:'PG-13',runtime:'2h 6m',price:24,now:true,poster:'https://images.unsplash.com/photo-1472214103451-9374bd1c798e'},
+        {id:'m2',title:'Avengers',rating:'R',runtime:'1h 50m',price:24,now:true,poster:'https://m.media-amazon.com/images/I/71niXI3lxlL._AC_SL1024_.jpg'},
+        {id:'m3',title:'Inception',rating:'PG',runtime:'2h 10m',price:27,now:false,poster:'https://m.media-amazon.com/images/I/81p+xe8cbnL._AC_SL1500_.jpg'},
+        {id:'m4',title:'Pulp Fiction',rating:'PG-13',runtime:'2h 20m',price:22,now:false,poster:'https://m.media-amazon.com/images/I/71c05lTE03L._AC_SL1024_.jpg'}
+      ];
+      state.movies = sample;
+    }
+
+    // render home
+    function renderHome(){
+      const now = document.getElementById('nowShowing');
+      const coming = document.getElementById('comingSoon');
+      now.innerHTML=''; coming.innerHTML='';
+      state.movies.forEach(m=>{
+        const card = document.createElement('div'); card.className='movie';
+        card.innerHTML = `
+          <div class="poster"><img src="${m.poster}" alt="${m.title} poster" style="width:84px;height:120px;border-radius:6px"></div>
+          <div class="minfo">
+            <h4>${m.title}</h4>
+            <div class="mmeta">${m.rating} • ${m.runtime}</div>
+          </div>
+          <div style="margin-left:auto;text-align:right">
+            <div style="margin-bottom:8px">$${m.price}</div>
+            <button class="btn" data-action="selectMovie" data-id="${m.id}">${m.now? 'Book Now':'Notify Me'}</button>
+          </div>
+        `;
+        if(m.now) now.appendChild(card); else coming.appendChild(card);
+      });
+    }
+
+    // seat map utilities
+    const ROWS = 6; const COLS = 10;
+    function makeSeatId(r,c){return String.fromCharCode(65+r)+ (c+1)}
+
+    function getBookedForMovie(mid){
+      if(!mid) return new Set();
+      const b = state.bookings.filter(x=>x.movieId===mid).flatMap(x=>x.seats);
+      return new Set(b);
+    }
+
+    function renderSeats(mid){
+      // ensure current movie is set so updateSeatInfo can read it
+      state.currentMovieId = mid;
+      const seatGrid = document.getElementById('seatGrid'); seatGrid.innerHTML = '';
+      const booked = getBookedForMovie(mid);
+      for(let r=0;r<ROWS;r++){
+        for(let c=0;c<COLS;c++){
+          const id = makeSeatId(r,c);
+          const el = document.createElement('button'); el.className='seat'; el.setAttribute('data-seat',id);
+          if(booked.has(id)) el.classList.add('booked'); else el.classList.add('available');
+          el.textContent = id;
+          el.addEventListener('click',()=> toggleSeat(id));
+          seatGrid.appendChild(el);
+        }
+      }
+      updateSeatInfo();
+    }
+
+    function toggleSeat(id){
+      const booked = getBookedForMovie(state.currentMovieId);
+      if(booked.has(id)) return; // can't select
+      const idx = state.selectedSeats.indexOf(id);
+      if(idx>-1) state.selectedSeats.splice(idx,1); else state.selectedSeats.push(id);
+      // update classes
+      document.querySelectorAll('.seat').forEach(s=>{
+        const sid=s.getAttribute('data-seat');
+        s.classList.remove('selected');
+        if(state.selectedSeats.includes(sid)) s.classList.add('selected');
+      });
+      updateSeatInfo();
+    }
+
+    function updateSeatInfo(){
+      const movie = state.movies.find(m=>m.id===state.currentMovieId) || {};
+      document.getElementById('movieTitle').textContent = movie.title || 'Choose a movie';
+      document.getElementById('showtime').textContent = movie.now? 'Today, 7:30 PM' : 'TBD';
+      document.getElementById('seatPrice').textContent = '$'+(movie.price||0);
+      document.getElementById('selectedCount').textContent = state.selectedSeats.length;
+      document.getElementById('subtotal').textContent = '$'+ ( (movie.price||0) * state.selectedSeats.length );
+      // update order summary & payment amount
+      document.getElementById('orderSummary').textContent = state.selectedSeats.length? `${state.selectedSeats.length} x ${movie.title} — Seats: ${state.selectedSeats.join(', ')}` : 'No seats selected.';
+      document.getElementById('payAmount').textContent = '$'+ ((movie.price||0) * state.selectedSeats.length);
+    }
+
+    // bookings status
+    function renderStatus(){
+      const mid = state.currentMovieId || (state.movies[0] && state.movies[0].id);
+      const bookedSet = getBookedForMovie(mid);
+      const total = ROWS*COLS;
+      document.getElementById('statusMovie').textContent = (state.movies.find(m=>m.id===mid)||{}).title || '—';
+      document.getElementById('totalSeats').textContent = total;
+      document.getElementById('bookedSeats').textContent = bookedSet.size;
+      document.getElementById('openSeats').textContent = total - bookedSet.size;
+      const recent = document.getElementById('recentBookings'); recent.innerHTML='';
+      const list = state.bookings.filter(b=>b.movieId===mid).slice(-6).reverse();
+      list.forEach(b=>{ const li=document.createElement('li'); li.style.padding='8px 0'; li.textContent = `${b.name} — ${b.seats.join(', ')} ($${b.amount})`; recent.appendChild(li); });
+      document.getElementById('totalSeats').textContent = total;
+    }
+
+    // payment handling
+    function checkoutPayment(formData){
+      if(state.selectedSeats.length===0){alert('Select at least one seat');router('/seats');return}
+      const movie = state.movies.find(m=>m.id===state.currentMovieId);
+      const amount = movie.price * state.selectedSeats.length;
+      const ticket = {
+        id: 'T-'+Date.now().toString(36).toUpperCase(),
+        movieId: movie.id,
+        movieTitle: movie.title,
+        seats: [...state.selectedSeats],
+        name: formData.fullName,
+        billing: formData.billing,
+        amount: amount
+      };
+      // save booking
+      state.bookings.push({movieId: movie.id, seats:[...state.selectedSeats], name:formData.fullName, amount});
+      localStorage.setItem('bookings', JSON.stringify(state.bookings));
+      state.lastTicket = ticket; localStorage.setItem('lastTicket', JSON.stringify(ticket));
+      // clear selection
+      state.selectedSeats = [];
+      renderSeats(movie.id);
+      updateSeatInfo();
+      // go to ticket
+      router('/ticket');
+      renderTicket();
+    }
+
+    function renderTicket(){
+      const t = state.lastTicket;
+      const tc = document.getElementById('ticketCard');
+      if(!t){tc.style.display='none'; document.getElementById('noTicket').style.display='block'; return}
+      document.getElementById('noTicket').style.display='none'; tc.style.display='block';
+      document.getElementById('tMovie').textContent = t.movieTitle;
+      document.getElementById('tShowtime').textContent = 'Today, 7:30 PM';
+      document.getElementById('tSeats').textContent = t.seats.join(', ');
+      document.getElementById('tName').textContent = t.name;
+      document.getElementById('tId').textContent = t.id;
+      document.getElementById('tAmount').textContent = '$'+t.amount;
+    }
+
+    // routing
+    function router(path){
+      const map = {'/':'home','/seats':'seats','/status':'status','/payment':'payment','/ticket':'ticket'};
+      const page = map[path] || 'home';
+      pages.forEach(p=>p.style.display = p.getAttribute('data-page')===page? 'block':'none');
+      navLinks.forEach(a=>a.classList.toggle('active', a.getAttribute('data-route')===page));
+      // page-specific actions
+      if(page==='home') renderHome();
+      if(page==='seats'){ renderSeats(state.currentMovieId || (state.movies[0] && state.movies[0].id)); }
+      if(page==='status') renderStatus();
+      if(page==='ticket') renderTicket();
+      if(page==='payment') updateSeatInfo();
+    }
+
+    // wire navigation
+    window.addEventListener('hashchange', ()=> router(location.hash.replace('#','')||'/'));
+
+    // global click handler for movie buttons
+    document.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-action]');
+      if(!btn) return;
+      const action = btn.getAttribute('data-action');
+      if(action==='selectMovie'){
+        const id = btn.getAttribute('data-id');
+        state.currentMovieId = id; state.selectedSeats = [];
+        router('/seats');
+      }
+    });
+
+    // proceed to payment
+    document.getElementById('toPayment').addEventListener('click', ()=>{
+      if(!state.selectedSeats.length){alert('Please select seats first'); router('/seats'); return}
+      router('/payment');
+    });
+
+    // payment form
+    document.getElementById('paymentForm').addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const fd = {
+        fullName: document.getElementById('fullName').value.trim(),
+        billing: document.getElementById('billing').value.trim(),
+        payMethod: document.getElementById('payMethod').value,
+        cardNumber: document.getElementById('cardNumber').value.trim(),
+        cardExp: document.getElementById('cardExp').value.trim(),
+        cardCvc: document.getElementById('cardCvc').value.trim()
+      };
+      // basic validation
+      if(!fd.fullName || !fd.billing){ alert('Please fill name & billing address'); return }
+      // pretend to process
+      checkoutPayment(fd);
+    });
+
+    // init
+    seedMovies(); renderHome(); router('/');
+
+    
+    // Simulate sending ticket to email
+    const emailInput = document.getElementById('sendEmail');
+    const emailBtn = document.getElementById('sendEmailBtn');
+    const emailMsg = document.getElementById('sendEmailMsg');
+
+    // Load saved email
+    const savedEmail = localStorage.getItem('ticketEmail') || '';
+    if(emailInput && savedEmail) emailInput.value = savedEmail;
+
+    if(emailBtn){
+      emailBtn.addEventListener('click', ()=>{
+        const email = emailInput.value.trim();
+        if(!email){ alert('Please enter your email'); return; }
+        localStorage.setItem('ticketEmail', email);
+        emailMsg.textContent = `Ticket sent to ${email}!`;
+        emailMsg.style.display = 'block';
+      });
+    }
+
+    // expose for debugging
+    window.appState = state;
+  </script>
+</body>
+</html>
